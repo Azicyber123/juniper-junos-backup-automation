@@ -14,7 +14,7 @@ Automated daily configuration backup solution for Juniper Junos devices with Mic
 ## Installation
 
 ```bash
-git clone https://github.com/YOURUSERNAME/juniper-junos-backup-automation.git
+git clone https://github.com/Azicyber123/juniper-junos-backup-automation.git
 cd juniper-junos-backup-automation
 pip install -r requirements.txt
 
