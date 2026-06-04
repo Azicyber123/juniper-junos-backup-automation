@@ -1,9 +1,8 @@
 # Python
 __pycache__/
 *.py[cod]
-*$py.class
 
-# Environment / Credentials
+# Environment
 .env
 *.env
 
@@ -13,12 +12,8 @@ backups/*
 !logs/.gitkeep
 !backups/.gitkeep
 
-# OS files
+# OS & IDE
 .DS_Store
 Thumbs.db
-
-# IDE / Editor files
 .vscode/
 .idea/
-*.swp
-*.swo
