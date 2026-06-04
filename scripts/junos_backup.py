@@ -9,14 +9,13 @@ import yaml
 from pathlib import Path
 
 # ─────────────────────────────────────────
-# 🔧 CONFIGURATION - USER CUSTOMIZABLE
+# 🔧 CONFIGURATION
 # ─────────────────────────────────────────
 
-# Base directory
 BASE_DIR = Path(__file__).parent.parent
 BACKUP_DIR = BASE_DIR / "backups"
 LOG_DIR = BASE_DIR / "logs"
-LOG_FILE = LOG_DIR / "backup_log.txt"
+LOG_FILE = LOG_DIR / "juniper_backup.log"
 KEEP_DAYS = 30
 
 # Load devices from YAML
@@ -27,26 +26,25 @@ try:
 except Exception as e:
     raise Exception(f"❌ Failed to load devices.yaml: {e}")
 
-# Keyring Service Name
 KEYRING_SERVICE = "juniper_backup"
 
 # ================== CREDENTIALS FROM KEYRING ==================
 USERNAME       = keyring.get_password(KEYRING_SERVICE, "device_username")
-PASSWORD       = keyring.get_password(KEYRING_SERVICE, USERNAME)
+PASSWORD       = keyring.get_password(KEYRING_SERVICE, "device_password")
 
 EMAIL_FROM     = keyring.get_password(KEYRING_SERVICE, "email_user")
 EMAIL_PASSWORD = keyring.get_password(KEYRING_SERVICE, "email_password")
 
-# ================== NOTIFICATION SETTINGS ==================
+# ================== NOTIFICATION SETTINGS (CHANGE THESE) ==================
 EMAIL_TO = [
     "you@company.com", 
     "team@company.com"
 ]  # ← CHANGE THIS
 
+TEAMS_WEBHOOK = "https://outlook.office.com/webhook/YOUR_WEBHOOK_URL_HERE"  # ← CHANGE THIS
+
 SMTP_SERVER = "smtp.office365.com"
 SMTP_PORT = 587
-
-TEAMS_WEBHOOK = "https://outlook.office.com/webhook/YOUR_WEBHOOK_URL_HERE"  # ← CHANGE THIS
 
 # Validation
 if not USERNAME or not PASSWORD:
@@ -75,7 +73,7 @@ logging.basicConfig(
 log = logging.getLogger()
 
 # ─────────────────────────────────────────
-# 📧 EMAIL ALERT
+# Helper Functions
 # ─────────────────────────────────────────
 
 def send_email(subject, body):
@@ -88,10 +86,6 @@ def send_email(subject, body):
         log.info("📧 Email alert sent successfully.")
     except Exception as e:
         log.error(f"📧 Failed to send email: {e}")
-
-# ─────────────────────────────────────────
-# 🔔 TEAMS NOTIFICATION
-# ─────────────────────────────────────────
 
 def send_teams(title, message, color="0076D7"):
     payload = {
@@ -114,10 +108,6 @@ def send_teams(title, message, color="0076D7"):
     except Exception as e:
         log.error(f"🔔 Teams notification error: {e}")
 
-# ─────────────────────────────────────────
-# 🗂️ AUTO-DELETE OLD BACKUPS
-# ─────────────────────────────────────────
-
 def cleanup_old_backups():
     cutoff = datetime.now() - timedelta(days=KEEP_DAYS)
     deleted = 0
@@ -132,7 +122,7 @@ def cleanup_old_backups():
     log.info(f"🗂️  Cleanup completed — {deleted} old backup(s) removed.")
 
 # ─────────────────────────────────────────
-# 🚀 BACKUP LOGIC
+# BACKUP LOGIC
 # ─────────────────────────────────────────
 
 timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -161,24 +151,24 @@ def backup_switch(host, name):
             f.write(config)
 
         log.info(f"✅ SUCCESS — {name} saved to {filename}")
-        summary.append({"name": name, "host": host, "status": "✅ Success", "file": str(filename)})
+        summary.append({"name": name, "host": host, "status": "✅ Success"})
 
     except Exception as e:
         log.error(f"❌ FAILED — {name} ({host}): {e}")
-        summary.append({"name": name, "host": host, "status": f"❌ Failed: {e}", "file": "-"})
+        summary.append({"name": name, "host": host, "status": f"❌ Failed: {e}"})
 
         send_email(
             subject=f"❌ Backup FAILED: {name} ({host})",
-            body=f"Switch backup failed!\n\nDevice : {name}\nIP     : {host}\nError  : {e}\nTime   : {datetime.now()}"
+            body=f"Device : {name}\nIP     : {host}\nError  : {e}\nTime   : {datetime.now()}"
         )
         send_teams(
             title=f"❌ Backup Failed: {name}",
-            message=f"**Device:** {name}  \n**IP:** {host}  \n**Error:** {e}  \n**Time:** {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
+            message=f"**Device:** {name}  \n**IP:** {host}  \n**Error:** {e}",
             color="FF0000"
         )
 
 # ─────────────────────────────────────────
-# ── MAIN EXECUTION ──
+# MAIN EXECUTION
 # ─────────────────────────────────────────
 
 log.info("=" * 60)
@@ -212,10 +202,10 @@ send_teams(
 )
 
 if failed:
-    failed_list = "\n".join([f"  - {s['name']} ({s['host']}): {s['status']}" for s in failed])
+    failed_list = "\n".join([f"  - {s['name']} ({s['host']})" for s in failed])
     send_email(
         subject=f"⚠️ Juniper Backup Report — {len(failed)} Failure(s)",
-        body=f"Backup completed with errors.\n\nFailed Devices:\n{failed_list}\n\nCheck log: {LOG_FILE}"
+        body=f"Backup completed with errors.\n\nFailed Devices:\n{failed_list}"
     )
 
 log.info("✅ Juniper Backup Process Completed.")
